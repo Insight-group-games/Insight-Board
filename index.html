@@ -1,0 +1,1853 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Insight Board</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%B4%3C/text%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #e8edf1;
+        --fg: #14212b;
+        --line: #14212b;
+        --soft: #b9c4cc;
+        --panel: #f6f9fb;
+        --red: #d6382b;
+        --green: #1e9a50;
+        --hint: #f0b400;
+        --muted: #5b6b77;
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0f1a22;
+          --fg: #e6eef3;
+          --line: #9fb3c2;
+          --soft: #2a3b48;
+          --panel: #172631;
+          --red: #ff6a5c;
+          --green: #43d884;
+          --hint: #ffd23f;
+          --muted: #93a5b2;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0f1a22;
+        --fg: #e6eef3;
+        --line: #9fb3c2;
+        --soft: #2a3b48;
+        --panel: #172631;
+        --red: #ff6a5c;
+        --green: #43d884;
+        --hint: #ffd23f;
+        --muted: #93a5b2;
+        color-scheme: dark;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 6px 0 2px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      #status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+        min-height: 30px;
+        font-size: 1.05rem;
+      }
+      .dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        flex: none;
+        background: var(--muted);
+      }
+      .dot.R {
+        background: var(--red);
+      }
+      .dot.G {
+        background: var(--green);
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        max-height: 72vh;
+        display: block;
+        margin: 8px auto;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .ln {
+        stroke: var(--line);
+        stroke-width: 5;
+        stroke-linecap: round;
+      }
+      .home {
+        fill: none;
+        stroke: var(--soft);
+        stroke-width: 4;
+        stroke-dasharray: 2 9;
+        stroke-linecap: round;
+      }
+      .spot {
+        fill: var(--bg);
+        stroke: var(--line);
+        stroke-width: 3;
+      }
+      .hint {
+        fill: none;
+        stroke: var(--hint);
+        stroke-width: 4;
+        stroke-dasharray: 6 5;
+      }
+      .pc {
+        stroke: var(--bg);
+        stroke-width: 3;
+      }
+      .pc.R {
+        fill: var(--red);
+      }
+      .pc.G {
+        fill: var(--green);
+      }
+      .pc.sel {
+        stroke: var(--fg);
+        stroke-width: 5;
+      }
+      g[data-s] {
+        cursor: pointer;
+      }
+      .ghost {
+        pointer-events: none;
+        filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+      }
+      .pc.win {
+        stroke: var(--hint);
+        stroke-width: 5;
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulse 0.8s ease-in-out 3;
+      }
+      .winline {
+        fill: none;
+        stroke: var(--hint);
+        stroke-width: 9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        pointer-events: none;
+        animation: draw 0.7s ease-out both;
+      }
+      @keyframes draw {
+        from {
+          stroke-dashoffset: 1;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes pulse {
+        50% {
+          transform: scale(1.2);
+        }
+      }
+      .bw {
+        position: relative;
+        border-radius: 18px;
+        padding: 6px;
+        transition: background 0.25s;
+      }
+      .bw[data-look="wood"] {
+        background: repeating-linear-gradient(
+          90deg,
+          #c89b63 0 16px,
+          #c0925a 16px 32px
+        );
+        --bg: #d9b47c;
+        --fg: #2a1a0a;
+        --line: #4a2f14;
+        --soft: #8c6535;
+        --red: #b3261e;
+        --green: #2f6b3a;
+        --hint: #fff3b0;
+      }
+      .bw[data-look="neon"] {
+        background: #080a14;
+        --bg: #080a14;
+        --fg: #fff;
+        --line: #00e5ff;
+        --soft: #24366e;
+        --red: #ff2d7a;
+        --green: #7dff4f;
+        --hint: #ffe600;
+      }
+      .bw[data-look="neon"] .ln,
+      .bw[data-look="neon"] .spot {
+        filter: drop-shadow(0 0 4px #00e5ff);
+      }
+      .bw[data-look="neon"] .pc.R {
+        filter: drop-shadow(0 0 6px #ff2d7a);
+      }
+      .bw[data-look="neon"] .pc.G {
+        filter: drop-shadow(0 0 6px #7dff4f);
+      }
+      #toast {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(0.9);
+        opacity: 0;
+        pointer-events: none;
+        text-align: center;
+        padding: 14px 24px;
+        border-radius: 14px;
+        background: var(--panel);
+        border: 3px solid var(--muted);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+        transition:
+          opacity 0.25s,
+          transform 0.25s;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 210px;
+      }
+      #toast b {
+        font-size: 1.7rem;
+      }
+      #toast span {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      #toast.show {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        transition-delay: 0.8s;
+      }
+      #toast.R {
+        border-color: var(--red);
+      }
+      #toast.G {
+        border-color: var(--green);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .winline,
+        .pc.win {
+          animation: none;
+        }
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .row + .row {
+        margin-top: 8px;
+      }
+      button,
+      select {
+        min-height: 44px;
+        padding: 0 16px;
+        font: inherit;
+        color: var(--fg);
+        background: var(--panel);
+        border: 1px solid var(--soft);
+        border-radius: 10px;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid var(--hint);
+        outline-offset: 2px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+      }
+      details {
+        margin-top: 14px;
+        background: var(--panel);
+        border: 1px solid var(--soft);
+        border-radius: 10px;
+        padding: 10px 14px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      li {
+        margin: 6px 0;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      dialog {
+        border: 1px solid var(--soft);
+        border-radius: 16px;
+        background: var(--panel);
+        color: var(--fg);
+        padding: 18px;
+        box-sizing: border-box;
+        width: calc(100% - 40px);
+        max-width: 420px;
+        max-height: calc(100% - 40px);
+        margin: auto;
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: rgba(10, 16, 24, 0.45);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+      }
+      main > * {
+        transition: filter 0.2s;
+      }
+      body.modal main > :not(dialog) {
+        filter: blur(6px);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0;
+      }
+      th,
+      td {
+        text-align: center;
+        padding: 7px 4px;
+        border-bottom: 1px solid var(--soft);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 0.85rem;
+      }
+      .sl {
+        display: flex;
+        justify-content: space-between;
+        margin: 8px 0;
+      }
+      #stats-reset {
+        width: 100%;
+        margin-top: 8px;
+      }
+      #clock {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 6px 0 2px;
+      }
+      #clock[hidden] {
+        display: none;
+      }
+      .track {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        background: var(--soft);
+        overflow: hidden;
+      }
+      #clock-bar {
+        display: block;
+        height: 100%;
+        width: 100%;
+        background: var(--muted);
+      }
+      #clock-num {
+        min-width: 2.4em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-weight: 650;
+      }
+      #clock.low #clock-bar {
+        background: var(--red);
+      }
+      #clock.low #clock-num {
+        color: var(--red);
+      }
+      .srow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .srow #status {
+        flex: 1;
+      }
+      .chip {
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 18px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .cn {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #ffe27a, #e0a100);
+        border: 1px solid #a87500;
+        margin-right: 6px;
+        vertical-align: -2px;
+      }
+      #coins-share {
+        width: 100%;
+        margin-top: 8px;
+      }
+      dialog h2 {
+        margin: 0 0 6px;
+        font-size: 1.2rem;
+      }
+      .opt {
+        margin: 14px 0;
+      }
+      .opt > span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+      }
+      .seg {
+        display: flex;
+        gap: 6px;
+      }
+      .seg button {
+        flex: 1;
+        padding: 0 8px;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+      .seg.off {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin: 4px 0 0;
+      }
+      .primary {
+        width: 100%;
+        margin-top: 14px;
+        background: var(--hint);
+        color: #14212b;
+        border-color: var(--hint);
+        font-weight: 650;
+      }
+      svg.mini {
+        width: min(240px, 70vw);
+        max-height: none;
+        margin: 0 auto;
+        touch-action: auto;
+      }
+      #how-dlg h2 {
+        margin: 10px 0 4px;
+      }
+      #how-dlg p {
+        margin: 0 0 6px;
+      }
+      #how-dlg .row {
+        margin-top: 6px;
+      }
+      #how-dlg .row button {
+        flex: 1;
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        margin: 12px 0 4px;
+      }
+      .dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--soft);
+      }
+      .dots i.on {
+        background: var(--fg);
+      }
+      #how-next {
+        background: var(--hint);
+        color: #14212b;
+        border-color: var(--hint);
+        font-weight: 650;
+      }
+      #how-skip {
+        margin-top: 6px;
+        width: 100%;
+        background: transparent;
+        border-color: transparent;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="top">
+        <h1>Insight Board</h1>
+        <button id="gear" aria-label="Open settings">⚙ Settings</button>
+      </div>
+      <p class="sub" id="sub"></p>
+      <div class="srow">
+        <div id="status" role="status" aria-live="polite"></div>
+        <button id="coins" class="chip" aria-label="Open coins"></button>
+      </div>
+      <div id="clock" hidden>
+        <div class="track"><i id="clock-bar"></i></div>
+        <span id="clock-num"></span>
+      </div>
+      <div class="bw" id="bw">
+        <svg
+          id="board"
+          viewBox="0 0 400 400"
+          role="img"
+          aria-label="Game board"
+        ></svg>
+        <div id="toast" role="status"></div>
+      </div>
+      <div class="row">
+        <button id="undo">Undo move</button>
+        <button id="new">New game</button>
+        <button id="px" hidden>Exit puzzle</button>
+      </div>
+      <div class="row">
+        <button id="daily">Daily puzzle</button>
+        <button id="stats">Stats</button>
+        <button id="how">How to play</button>
+      </div>
+      <dialog id="coins-dlg" aria-labelledby="coins-title">
+        <h2 id="coins-title">Coins</h2>
+        <div id="coins-body"></div>
+        <button id="coins-share">Invite friends</button>
+        <button id="coins-done" class="primary">Done</button>
+      </dialog>
+      <dialog id="stats-dlg" aria-labelledby="stats-title">
+        <h2 id="stats-title">Your stats</h2>
+        <div id="stats-body"></div>
+        <button id="stats-reset">Reset stats</button>
+        <button id="stats-done" class="primary">Done</button>
+      </dialog>
+      <dialog id="how-dlg" aria-labelledby="how-title">
+        <div id="how-svg"></div>
+        <h2 id="how-title"></h2>
+        <p id="how-text"></p>
+        <div class="dots" id="how-dots"></div>
+        <div class="row">
+          <button id="how-back">Back</button><button id="how-next">Next</button>
+        </div>
+        <button id="how-skip">Skip</button>
+      </dialog>
+      <dialog id="settings" aria-labelledby="st-title">
+        <h2 id="st-title">Settings</h2>
+        <div class="opt">
+          <span>Mode</span>
+          <div class="seg" data-k="mode">
+            <button data-v="cpu">Vs computer</button
+            ><button data-v="two">Two players</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span>Computer level</span>
+          <div class="seg" data-k="level">
+            <button data-v="easy">Easy</button
+            ><button data-v="med">Medium</button
+            ><button data-v="hard">Hard</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span>Who moves first</span>
+          <div class="seg" data-k="first">
+            <button data-v="R" id="f-r">You (red)</button
+            ><button data-v="G" id="f-g">Computer (green)</button>
+          </div>
+        </div>
+        <p class="note">
+          Changing the mode or who moves first starts a new game.
+        </p>
+        <div class="opt">
+          <span>Speed mode: turn timer</span>
+          <div class="seg" data-k="timer">
+            <button data-v="off">Off</button><button data-v="10">10s</button
+            ><button data-v="20">20s</button><button data-v="30">30s</button>
+          </div>
+        </div>
+        <p class="note">
+          If time runs out on your turn, you lose. Not used in the daily puzzle.
+        </p>
+        <div class="opt">
+          <span>Sound</span>
+          <div class="seg" data-k="sound">
+            <button data-v="on">On</button><button data-v="off">Off</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span>Theme</span>
+          <div class="seg" data-k="theme">
+            <button data-v="auto">Auto</button
+            ><button data-v="light">Light</button
+            ><button data-v="dark">Dark</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span>Board design</span>
+          <div class="seg" data-k="look">
+            <button data-v="classic">Classic</button
+            ><button data-v="wood">Wood</button
+            ><button data-v="neon">Neon</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span>Card style</span>
+          <div class="seg" data-k="cards">
+            <button data-v="round">Round</button
+            ><button data-v="card">Card</button
+            ><button data-v="diamond">Diamond</button>
+          </div>
+        </div>
+        <button id="st-done" class="primary">Done</button>
+      </dialog>
+      <details>
+        <summary>Rules</summary>
+        <ul>
+          <li>
+            Red starts at the bottom, green at the top. Players take turns
+            moving one card one step.
+          </li>
+          <li>
+            A card steps along a line to an empty spot. Corner cards can also
+            hop to the end of the horizontal line on their own side (left
+            corners to the left end, right corners to the right end). Each
+            player’s cards can also step sideways along their own home row (the
+            dotted path: top for green, bottom for red) to a neighbouring empty
+            spot.
+          </li>
+          <li>Cards can’t share a spot or jump over each other.</li>
+          <li>
+            You win by putting all three of your cards on one line through the
+            center, by putting all three on your opponent’s starting spots, or
+            by leaving your opponent with no legal move.
+          </li>
+          <li>
+            If the same position comes up three times, the game is a draw.
+          </li>
+        </ul>
+      </details>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const DEF = {
+        mode: "cpu",
+        level: "med",
+        first: "R",
+        sound: "on",
+        theme: "auto",
+        look: "classic",
+        cards: "round",
+        timer: "off",
+      };
+      const OPTS = {
+        mode: ["cpu", "two"],
+        level: ["easy", "med", "hard"],
+        first: ["R", "G"],
+        sound: ["on", "off"],
+        theme: ["auto", "light", "dark"],
+        look: ["classic", "wood", "neon"],
+        cards: ["round", "card", "diamond"],
+        timer: ["off", "10", "20", "30"],
+      };
+      const cfg = { ...DEF };
+      try {
+        const saved = JSON.parse(localStorage.getItem("lines.cfg") || "null");
+        if (saved && typeof saved === "object")
+          for (const k in DEF)
+            if (OPTS[k].includes(saved[k])) cfg[k] = saved[k];
+      } catch (_) {}
+      function saveCfg() {
+        try {
+          localStorage.setItem("lines.cfg", JSON.stringify(cfg));
+        } catch (_) {}
+      }
+      const fmt = (d) =>
+        d.getFullYear() +
+        "-" +
+        String(d.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(d.getDate()).padStart(2, "0");
+      const today = () => fmt(new Date());
+      const yesterday = () => {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return fmt(d);
+      };
+      const LV = ["easy", "med", "hard"],
+        LVN = { easy: "Easy", med: "Medium", hard: "Hard" };
+      const ST = {
+        lv: {},
+        streak: 0,
+        best: 0,
+        pz: { last: "", streak: 0, best: 0, solved: 0 },
+      };
+      function loadStats(raw) {
+        const s = raw && typeof raw === "object" ? raw : {};
+        LV.forEach((k) => {
+          const o = (s.lv && s.lv[k]) || {};
+          ST.lv[k] = { w: +o.w || 0, l: +o.l || 0, d: +o.d || 0 };
+        });
+        ST.streak = +s.streak || 0;
+        ST.best = +s.best || 0;
+        const z = s.pz || {};
+        ST.pz = {
+          last: typeof z.last === "string" ? z.last : "",
+          streak: +z.streak || 0,
+          best: +z.best || 0,
+          solved: +z.solved || 0,
+        };
+      }
+      try {
+        loadStats(JSON.parse(localStorage.getItem("insight.stats") || "null"));
+      } catch (_) {
+        loadStats(null);
+      }
+      function saveStats() {
+        try {
+          localStorage.setItem("insight.stats", JSON.stringify(ST));
+        } catch (_) {}
+      }
+      const COINS = {
+        win: { easy: 1, med: 3, hard: 5 },
+        drawHard: 1,
+        puzzle: 10,
+        dailyCap: 30,
+      };
+      const CN = { bal: 0, day: "", today: 0 };
+      let lastEarn = 0;
+      try {
+        const c = JSON.parse(localStorage.getItem("insight.coins") || "null");
+        if (c && typeof c === "object") {
+          CN.bal = Math.max(0, +c.bal || 0);
+          CN.day = typeof c.day === "string" ? c.day : "";
+          CN.today = Math.max(0, +c.today || 0);
+        }
+      } catch (_) {}
+      function saveCoins() {
+        try {
+          localStorage.setItem("insight.coins", JSON.stringify(CN));
+        } catch (_) {}
+      }
+      function paintCoins() {
+        $("coins").innerHTML = '<i class="cn"></i>' + CN.bal;
+      }
+      function coinDay() {
+        if (CN.day !== today()) {
+          CN.day = today();
+          CN.today = 0;
+        }
+      }
+      function earn(n, capped) {
+        coinDay();
+        if (capped) n = Math.min(n, COINS.dailyCap - CN.today);
+        if (n <= 0) return 0;
+        CN.bal += n;
+        if (capped) CN.today += n;
+        saveCoins();
+        paintCoins();
+        return n;
+      }
+      function recordResult(r) {
+        lastEarn = 0;
+        if (puz) {
+          const z = ST.pz;
+          if (r.win === "R" && z.last !== today()) {
+            z.streak = z.last === yesterday() ? z.streak + 1 : 1;
+            z.best = Math.max(z.best, z.streak);
+            z.solved++;
+            z.last = today();
+            saveStats();
+            lastEarn = earn(COINS.puzzle, false);
+          }
+          return;
+        }
+        if (cfg.mode !== "cpu") return;
+        const s = ST.lv[cfg.level];
+        if (r.draw) s.d++;
+        else if (r.win === "R") {
+          s.w++;
+          ST.streak++;
+          ST.best = Math.max(ST.best, ST.streak);
+        } else {
+          s.l++;
+          ST.streak = 0;
+        }
+        saveStats();
+        if (r.win === "R") lastEarn = earn(COINS.win[cfg.level], true);
+        else if (r.draw && cfg.level === "hard")
+          lastEarn = earn(COINS.drawHard, true);
+      }
+      const POS = {
+        TL: [70, 70],
+        T: [200, 45],
+        TR: [330, 70],
+        L: [45, 200],
+        C: [200, 200],
+        R: [355, 200],
+        BL: [70, 330],
+        B: [200, 355],
+        BR: [330, 330],
+      };
+      const KEYS = Object.keys(POS);
+      const LINKS = {
+        TL: ["C", "L"],
+        TR: ["C", "R"],
+        BL: ["C", "L"],
+        BR: ["C", "R"],
+        T: ["C"],
+        B: ["C"],
+        L: ["C", "TL", "BL"],
+        R: ["C", "TR", "BR"],
+        C: ["TL", "T", "TR", "L", "R", "BL", "B", "BR"],
+      };
+      const LINES = [
+        ["TL", "C", "BR"],
+        ["T", "C", "B"],
+        ["TR", "C", "BL"],
+        ["L", "C", "R"],
+      ];
+      const START = { G: ["TL", "T", "TR"], R: ["BL", "B", "BR"] };
+      const NAMES = { R: "Red", G: "Green" };
+      const SIDE = {
+        G: { TL: ["T"], T: ["TL", "TR"], TR: ["T"] },
+        R: { BL: ["B"], B: ["BL", "BR"], BR: ["B"] },
+      };
+      const steps = (s, p) => LINKS[s].concat(SIDE[p][s] || []);
+      const opp = (p) => (p === "R" ? "G" : "R");
+      const keyOf = (b, t) => KEYS.map((k) => b[k] || ".").join("") + t;
+      let states = [],
+        sel = null,
+        puz = null,
+        gameNo = 0;
+      const cur = () => states[states.length - 1];
+
+      function moves(b, p) {
+        const out = [];
+        for (const s of KEYS)
+          if (b[s] === p)
+            for (const t of steps(s, p))
+              if (!b[t]) out.push({ from: s, to: t });
+        return out;
+      }
+      function won(b, p) {
+        if (LINES.some((l) => l.every((s) => b[s] === p)))
+          return "three cards in a line";
+        if (START[opp(p)].every((s) => b[s] === p))
+          return "all three cards on the opponent’s side";
+        return null;
+      }
+      function newGame() {
+        if (cpuTimer) {
+          clearTimeout(cpuTimer);
+          cpuTimer = null;
+        }
+        $("toast").className = "";
+        gameNo++;
+        const b = {};
+        if (puz) {
+          puz.left = puz.P;
+          KEYS.forEach((k, i) => {
+            if (puz.key[i] !== ".") b[k] = puz.key[i];
+          });
+        } else {
+          START.G.forEach((s) => (b[s] = "G"));
+          START.R.forEach((s) => (b[s] = "R"));
+        }
+        states = [{ board: b, turn: puz ? "R" : cfg.first, result: null }];
+        sel = null;
+        render();
+      }
+      function play(from, to) {
+        const st = cur(),
+          p = st.turn,
+          b = { ...st.board };
+        b[to] = p;
+        delete b[from];
+        const n = { board: b, turn: opp(p), result: null };
+        states.push(n);
+        const w = won(b, p);
+        if (w) n.result = { win: p, why: w, cells: winCells(b, p) };
+        else if (!moves(b, opp(p)).length)
+          n.result = { win: p, why: "the opponent has no legal move" };
+        else {
+          const k = keyOf(b, n.turn);
+          if (states.filter((s) => keyOf(s.board, s.turn) === k).length >= 3)
+            n.result = { draw: true };
+        }
+        if (puz && p === "R") {
+          const k = keyOf(b, "G");
+          const ok =
+            (n.result && n.result.win === "R") ||
+            (SOL.val[k] === "L" && SOL.dep[k] <= puz.left - 1);
+          if (!ok) {
+            states.pop();
+            puz.tries++;
+            puz.msg = "That move doesn’t force a win. Try another.";
+            sel = null;
+            render();
+            return;
+          }
+          puz.msg = "";
+          puz.left -= 2;
+        }
+        sel = null;
+        render();
+        if (n.result) announce(n.result);
+        else jingle.move();
+      }
+      function pick(s) {
+        const st = cur();
+        if (st.result) return;
+        if (isCpu() && st.turn === "G") return;
+        const b = st.board;
+        if (b[s] === st.turn) sel = sel === s ? null : s;
+        else if (sel && !b[s] && steps(sel, st.turn).includes(s))
+          return play(sel, s);
+        else sel = null;
+        render();
+      }
+      function setStatus() {
+        const st = cur(),
+          r = st.result;
+        let t, c;
+        if (!r) {
+          t = isCpu()
+            ? st.turn === "R"
+              ? "Your turn"
+              : "Computer is thinking…"
+            : NAMES[st.turn] + "’s turn";
+          c = st.turn;
+        } else if (r.draw) {
+          t = "Draw: the same position came up three times.";
+          c = "N";
+        } else {
+          t =
+            (isCpu()
+              ? r.win === "R"
+                ? "You win"
+                : "Computer wins"
+              : NAMES[r.win] + " wins") +
+            ": " +
+            r.why +
+            ".";
+          c = r.win;
+        }
+        $("status").innerHTML =
+          '<i class="dot ' + c + '"></i><span>' + t + "</span>";
+      }
+      function pieceShape(cls, r) {
+        const c = cfg.cards;
+        if (c === "card")
+          return (
+            '<rect class="pc ' +
+            cls +
+            '" x="' +
+            -r +
+            '" y="' +
+            -r * 1.2 +
+            '" width="' +
+            2 * r +
+            '" height="' +
+            2.4 * r +
+            '" rx="8"/>'
+          );
+        if (c === "diamond") {
+          const a = r * 1.3;
+          return (
+            '<polygon class="pc ' +
+            cls +
+            '" stroke-linejoin="round" points="0,' +
+            -a +
+            " " +
+            a +
+            ",0 0," +
+            a +
+            " " +
+            -a +
+            ',0"/>'
+          );
+        }
+        return '<circle class="pc ' + cls + '" r="' + r + '"/>';
+      }
+      const piece = (cls, x, y, r) =>
+        '<g transform="translate(' +
+        x +
+        " " +
+        y +
+        ')">' +
+        pieceShape(cls, r) +
+        "</g>";
+      function winCells(b, p) {
+        const l = LINES.find((l) => l.every((s) => b[s] === p));
+        if (l) return l;
+        return START[opp(p)].every((s) => b[s] === p) ? START[opp(p)] : null;
+      }
+      function render() {
+        const st = cur(),
+          b = st.board;
+        const wc = (st.result && st.result.cells) || [];
+        const tg =
+          sel && !st.result
+            ? moves(b, st.turn)
+                .filter((m) => m.from === sel)
+                .map((m) => m.to)
+            : [];
+        let h =
+          '<polyline class="home" points="70,70 200,45 330,70"/><polyline class="home" points="70,330 200,355 330,330"/>';
+        LINES.forEach((l) => {
+          const a = POS[l[0]],
+            z = POS[l[2]];
+          h +=
+            '<line class="ln" x1="' +
+            a[0] +
+            '" y1="' +
+            a[1] +
+            '" x2="' +
+            z[0] +
+            '" y2="' +
+            z[1] +
+            '"/>';
+        });
+        KEYS.forEach((s) => {
+          const x = POS[s][0],
+            y = POS[s][1];
+          h +=
+            '<g data-s="' +
+            s +
+            '"><circle class="spot" cx="' +
+            x +
+            '" cy="' +
+            y +
+            '" r="15"/>';
+          if (tg.includes(s))
+            h +=
+              '<circle class="hint" cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="23"/><circle cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="6" fill="var(--hint)"/>';
+          if (b[s])
+            h += piece(
+              b[s] + (sel === s ? " sel" : "") + (wc.includes(s) ? " win" : ""),
+              x,
+              y,
+              21,
+            );
+          h +=
+            '<circle cx="' +
+            x +
+            '" cy="' +
+            y +
+            '" r="30" fill="transparent"/></g>';
+        });
+        if (wc.length)
+          h +=
+            '<path class="winline" pathLength="1" d="M' +
+            wc.map((s) => POS[s].join(" ")).join(" L") +
+            '"/>';
+        $("board").innerHTML = h;
+        paintCoins();
+        $("px").hidden = !puz;
+        $("daily").textContent =
+          ST.pz.last === today() ? "Daily puzzle ✓" : "Daily puzzle";
+        $("sub").textContent = puz
+          ? "Daily puzzle: win in " +
+            Math.ceil(puz.P / 2) +
+            " moves. Wrong tries: " +
+            puz.tries +
+            "." +
+            (puz.msg ? " " + puz.msg : "")
+          : isCpu()
+            ? "You are red at the bottom. Drag a card to a highlighted spot, or tap the card and then the spot."
+            : "Two players on one device. Drag a card to a highlighted spot, or tap it and then the spot.";
+        setStatus();
+        cpuSchedule();
+        clockSync();
+      }
+      const isCpu = () => cfg.mode === "cpu" || !!puz;
+      const IDX = {};
+      KEYS.forEach((k, i) => (IDX[k] = i));
+      let cpuTimer = null,
+        SOL = null;
+
+      function genMoves(key) {
+        const p = key[9],
+          cells = key.slice(0, 9).split(""),
+          out = [];
+        KEYS.forEach((s, i) => {
+          if (cells[i] !== p) return;
+          steps(s, p).forEach((t) => {
+            const j = IDX[t];
+            if (cells[j] !== ".") return;
+            const c = cells.slice();
+            c[i] = ".";
+            c[j] = p;
+            const b = {};
+            KEYS.forEach((k, x) => {
+              if (c[x] !== ".") b[k] = c[x];
+            });
+            if (won(b, p)) out.push({ from: s, to: t, win: true });
+            else out.push({ from: s, to: t, key: c.join("") + opp(p) });
+          });
+        });
+        return out;
+      }
+
+      function solveAll() {
+        const keys = [],
+          idx = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        for (let a = 0; a < 9; a++)
+          for (let b = a + 1; b < 9; b++)
+            for (let c = b + 1; c < 9; c++) {
+              const rest = idx.filter((i) => i !== a && i !== b && i !== c);
+              for (let x = 0; x < 6; x++)
+                for (let y = x + 1; y < 6; y++)
+                  for (let z = y + 1; z < 6; z++) {
+                    const cells = Array(9).fill(".");
+                    [a, b, c].forEach((i) => (cells[i] = "R"));
+                    [rest[x], rest[y], rest[z]].forEach(
+                      (i) => (cells[i] = "G"),
+                    );
+                    keys.push(cells.join("") + "R", cells.join("") + "G");
+                  }
+            }
+        const mv = {},
+          val = {},
+          dep = {};
+        keys.forEach((k) => (mv[k] = genMoves(k)));
+        let lvl = 0,
+          changed = true;
+        while (changed) {
+          changed = false;
+          lvl++;
+          const nw = [];
+          for (const k of keys) {
+            if (val[k]) continue;
+            const m = mv[k];
+            if (!m.length) {
+              nw.push([k, "L"]);
+              continue;
+            }
+            if (m.some((x) => x.win || val[x.key] === "L")) {
+              nw.push([k, "W"]);
+              continue;
+            }
+            if (m.every((x) => !x.win && val[x.key] === "W")) nw.push([k, "L"]);
+          }
+          nw.forEach(([k, v]) => {
+            val[k] = v;
+            dep[k] = lvl;
+            changed = true;
+          });
+        }
+        SOL = { mv, val, dep };
+      }
+
+      const pickRandom = (a) => a[Math.floor(Math.random() * a.length)];
+
+      function bestMove(ml) {
+        const v = (m) => SOL.val[m.key];
+        const wins = ml.filter((m) => v(m) === "L");
+        if (wins.length) {
+          const d = Math.min(...wins.map((m) => SOL.dep[m.key]));
+          return pickRandom(wins.filter((m) => SOL.dep[m.key] === d));
+        }
+        const draws = ml.filter((m) => !v(m));
+        if (draws.length) return pickRandom(draws);
+        const d = Math.max(...ml.map((m) => SOL.dep[m.key]));
+        return pickRandom(ml.filter((m) => SOL.dep[m.key] === d));
+      }
+
+      function cpuMove() {
+        const st = cur();
+        if (!isCpu() || st.result || st.turn !== "G") return;
+        if (!SOL) solveAll();
+        const key = KEYS.map((k) => st.board[k] || ".").join("") + "G";
+        const ml = SOL.mv[key];
+        if (!ml || !ml.length) return;
+        const lvl = cfg.level;
+        const wins = ml.filter((m) => m.win);
+        let m;
+        if (puz)
+          m = ml.reduce((a, x) =>
+            (SOL.dep[x.key] || 0) > (SOL.dep[a.key] || 0) ? x : a,
+          );
+        else if (wins.length) m = pickRandom(wins);
+        else if (lvl === "hard" || (lvl === "med" && Math.random() < 0.65))
+          m = bestMove(ml);
+        else m = pickRandom(ml);
+        play(m.from, m.to);
+      }
+
+      function cpuSchedule() {
+        const st = cur();
+        if (isCpu() && !st.result && st.turn === "G" && !cpuTimer) {
+          cpuTimer = setTimeout(() => {
+            cpuTimer = null;
+            cpuMove();
+          }, 650);
+        }
+      }
+
+      let soundOn = true,
+        AC = null,
+        toastTimer = null,
+        drag = null;
+      function audio() {
+        if (!AC) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (C) AC = new C();
+        }
+        if (AC && AC.state === "suspended") AC.resume();
+        return AC;
+      }
+      function tone(f, t0, dur, type, vol) {
+        const a = soundOn && audio();
+        if (!a) return;
+        const o = a.createOscillator(),
+          g = a.createGain(),
+          t = a.currentTime + t0;
+        o.type = type;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g);
+        g.connect(a.destination);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      }
+      const jingle = {
+        win: () =>
+          [523, 659, 784, 1047].forEach((f, i) =>
+            tone(f, i * 0.12, 0.35, "triangle", 0.25),
+          ),
+        lose: () =>
+          [392, 311].forEach((f, i) =>
+            tone(f, i * 0.22, 0.45, "sawtooth", 0.1),
+          ),
+        draw: () =>
+          [440, 440].forEach((f, i) => tone(f, i * 0.18, 0.25, "sine", 0.18)),
+        move: () => tone(660, 0, 0.07, "square", 0.05),
+      };
+      function announce(r) {
+        recordResult(r);
+        let head, sub;
+        if (r.draw) {
+          head = "Draw";
+          sub = "The same position came up three times.";
+        } else {
+          head = isCpu()
+            ? r.win === "R"
+              ? "You win!"
+              : "Computer wins"
+            : NAMES[r.win] + " wins!";
+          sub = r.why.charAt(0).toUpperCase() + r.why.slice(1) + ".";
+        }
+        if (puz && r.win === "R")
+          sub =
+            "Puzzle solved" +
+            (puz.tries
+              ? " after " +
+                puz.tries +
+                (puz.tries > 1 ? " wrong tries." : " wrong try.")
+              : " on the first try.");
+        if (lastEarn)
+          sub += " +" + lastEarn + " coin" + (lastEarn > 1 ? "s" : "") + ".";
+        const t = $("toast");
+        t.innerHTML = "<b>" + head + "</b><span>" + sub + "</span>";
+        t.className = "show " + (r.draw ? "N" : r.win);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          t.className = "";
+        }, 3200);
+        if (r.draw) jingle.draw();
+        else if (isCpu() && r.win === "G") jingle.lose();
+        else {
+          jingle.win();
+          if (typeof navigator !== "undefined" && navigator.vibrate)
+            navigator.vibrate([90, 50, 180]);
+        }
+      }
+
+      const svgEl = $("board");
+      function svgPoint(e) {
+        const p = svgEl.createSVGPoint();
+        p.x = e.clientX;
+        p.y = e.clientY;
+        return p.matrixTransform(svgEl.getScreenCTM().inverse());
+      }
+      function nearestSpot(x, y) {
+        let best = null,
+          bd = 38;
+        KEYS.forEach((s) => {
+          const d = Math.hypot(POS[s][0] - x, POS[s][1] - y);
+          if (d < bd) {
+            bd = d;
+            best = s;
+          }
+        });
+        return best;
+      }
+      function dropGhost() {
+        const g = svgEl.querySelector(".ghost");
+        if (g) g.remove();
+      }
+      svgEl.addEventListener("pointerdown", (e) => {
+        audio();
+        const st = cur();
+        if (st.result || (isCpu() && st.turn === "G")) return;
+        const g = e.target.closest("[data-s]");
+        if (!g) {
+          sel = null;
+          render();
+          return;
+        }
+        const s = g.dataset.s;
+        if (st.board[s] !== st.turn) {
+          pick(s);
+          return;
+        }
+        e.preventDefault();
+        const was = sel === s;
+        sel = s;
+        render();
+        const pt = svgPoint(e);
+        drag = {
+          from: s,
+          id: e.pointerId,
+          x: POS[s][0],
+          y: POS[s][1],
+          sx: pt.x,
+          sy: pt.y,
+          moved: false,
+          was,
+        };
+        try {
+          svgEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        const pc = svgEl.querySelector('[data-s="' + s + '"] .pc');
+        if (pc) pc.style.opacity = ".35";
+        svgEl.insertAdjacentHTML(
+          "beforeend",
+          '<g class="ghost" transform="translate(' +
+            POS[s][0] +
+            " " +
+            POS[s][1] +
+            ')">' +
+            pieceShape(st.turn, 25) +
+            "</g>",
+        );
+      });
+      svgEl.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const pt = svgPoint(e);
+        drag.x = POS[drag.from][0] + pt.x - drag.sx;
+        drag.y = POS[drag.from][1] + pt.y - drag.sy;
+        if (Math.hypot(pt.x - drag.sx, pt.y - drag.sy) > 8) drag.moved = true;
+        const g = svgEl.querySelector(".ghost");
+        if (g)
+          g.setAttribute(
+            "transform",
+            "translate(" + drag.x + " " + drag.y + ")",
+          );
+      });
+      function endDrag(e, cancel) {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag;
+        drag = null;
+        dropGhost();
+        const st = cur();
+        if (!cancel && d.moved) {
+          const t = nearestSpot(d.x, d.y);
+          if (
+            t &&
+            t !== d.from &&
+            !st.board[t] &&
+            steps(d.from, st.turn).includes(t)
+          ) {
+            play(d.from, t);
+            return;
+          }
+          sel = d.from;
+        } else if (!cancel) sel = d.was ? null : d.from;
+        render();
+      }
+      svgEl.addEventListener("pointerup", (e) => endDrag(e, false));
+      svgEl.addEventListener("pointercancel", (e) => endDrag(e, true));
+      $("undo").onclick = () => {
+        if (states.length < 2) return;
+        if (cpuTimer) {
+          clearTimeout(cpuTimer);
+          cpuTimer = null;
+        }
+        $("toast").className = "";
+        states.pop();
+        if (isCpu() && cur().turn === "G" && states.length > 1) states.pop();
+        if (puz) puz.left = puz.P - 2 * Math.floor((states.length - 1) / 2);
+        sel = null;
+        render();
+      };
+      $("new").onclick = newGame;
+      function applySettings() {
+        soundOn = cfg.sound === "on";
+        $("bw").dataset.look = cfg.look;
+        const root = document.documentElement;
+        if (cfg.theme === "auto") root.removeAttribute("data-theme");
+        else root.setAttribute("data-theme", cfg.theme);
+        document.querySelectorAll(".seg").forEach((g) => {
+          g.querySelectorAll("button").forEach((b) =>
+            b.setAttribute(
+              "aria-pressed",
+              String(b.dataset.v === cfg[g.dataset.k]),
+            ),
+          );
+        });
+        document
+          .querySelector('[data-k="level"]')
+          .classList.toggle("off", cfg.mode !== "cpu");
+        $("f-r").textContent = cfg.mode === "cpu" ? "You (red)" : "Red";
+        $("f-g").textContent =
+          cfg.mode === "cpu" ? "Computer (green)" : "Green";
+      }
+      document.querySelectorAll(".seg button").forEach((b) => {
+        b.onclick = () => {
+          const k = b.parentNode.dataset.k,
+            v = b.dataset.v;
+          if (cfg[k] === v) return;
+          cfg[k] = v;
+          saveCfg();
+          applySettings();
+          if (k === "mode" || k === "first") {
+            puz = null;
+            newGame();
+          }
+          if (k === "sound" && soundOn) jingle.move();
+          if (k === "cards") render();
+          if (k === "timer") {
+            clk.id = "";
+            render();
+          }
+        };
+      });
+      $("gear").onclick = () => openDlg($("settings"));
+      $("st-done").onclick = () => $("settings").close();
+      $("settings").addEventListener("click", (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          e.currentTarget.close();
+      });
+      const HOW = [
+        {
+          t: "Welcome to Insight Board",
+          x: "Two players, three cards each. Red starts at the bottom and green at the top. Take turns moving one card one step.",
+          b: { R: ["BL", "B", "BR"], G: ["TL", "T", "TR"] },
+        },
+        {
+          t: "Moving a card",
+          x: "Drag a card to a highlighted spot, or tap the card and then the spot. Cards can’t land on another card or jump over one.",
+          b: {
+            R: ["BL", "B", "BR"],
+            G: ["TL", "T", "TR"],
+            sel: "B",
+            hint: ["C"],
+          },
+        },
+        {
+          t: "Corners and sides",
+          x: "Corner cards can also hop to the end of the horizontal line on their side. Cards can step sideways along their own home row (the dotted path) when the next spot is empty.",
+          b: {
+            R: ["BL", "BR", "C"],
+            G: ["TL", "T", "TR"],
+            sel: "BL",
+            hint: ["L", "B"],
+          },
+        },
+        {
+          t: "How to win",
+          x: "Put all three of your cards on one line through the center, or all three on your opponent’s starting spots. You also win if your opponent has no legal move.",
+          b: { R: ["L", "C", "R"], G: ["TL", "T", "TR"], win: ["L", "C", "R"] },
+        },
+        {
+          t: "Draws and tips",
+          x: "The same position three times is a draw. A card in the center can block your opponent’s top or bottom card. Start on Easy, and use Undo if you slip.",
+          b: { R: ["BL", "B", "C"], G: ["TL", "T", "TR"] },
+        },
+      ];
+      function miniBoard(p) {
+        let h =
+          '<polyline class="home" points="70,70 200,45 330,70"/><polyline class="home" points="70,330 200,355 330,330"/>';
+        LINES.forEach((l) => {
+          const a = POS[l[0]],
+            z = POS[l[2]];
+          h +=
+            '<line class="ln" x1="' +
+            a[0] +
+            '" y1="' +
+            a[1] +
+            '" x2="' +
+            z[0] +
+            '" y2="' +
+            z[1] +
+            '"/>';
+        });
+        KEYS.forEach((s) => {
+          const x = POS[s][0],
+            y = POS[s][1];
+          h += '<circle class="spot" cx="' + x + '" cy="' + y + '" r="15"/>';
+          if ((p.hint || []).includes(s))
+            h +=
+              '<circle class="hint" cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="23"/><circle cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="6" fill="var(--hint)"/>';
+          ["R", "G"].forEach((c) => {
+            if ((p[c] || []).includes(s))
+              h += piece(
+                c +
+                  (p.sel === s ? " sel" : "") +
+                  ((p.win || []).includes(s) ? " win" : ""),
+                x,
+                y,
+                21,
+              );
+          });
+        });
+        if (p.win)
+          h +=
+            '<path class="winline" pathLength="1" d="M' +
+            p.win.map((s) => POS[s].join(" ")).join(" L") +
+            '"/>';
+        return (
+          '<svg class="mini" viewBox="0 0 400 400" aria-hidden="true">' +
+          h +
+          "</svg>"
+        );
+      }
+      let hs = 0;
+      function showHow(i) {
+        hs = i;
+        const s = HOW[i];
+        $("how-svg").innerHTML = miniBoard(s.b);
+        $("how-title").textContent = s.t;
+        $("how-text").textContent = s.x;
+        $("how-dots").innerHTML = HOW.map(
+          (_, j) => '<i class="' + (j === i ? "on" : "") + '"></i>',
+        ).join("");
+        $("how-back").style.visibility = i ? "visible" : "hidden";
+        $("how-next").textContent =
+          i === HOW.length - 1 ? "Start playing" : "Next";
+      }
+      function openHow() {
+        showHow(0);
+        openDlg($("how-dlg"));
+      }
+      function closeHow() {
+        $("how-dlg").close();
+      }
+      $("how").onclick = openHow;
+      $("how-next").onclick = () =>
+        hs < HOW.length - 1 ? showHow(hs + 1) : closeHow();
+      $("how-back").onclick = () => showHow(hs - 1);
+      $("how-skip").onclick = closeHow;
+      $("how-dlg").addEventListener("close", () => {
+        try {
+          localStorage.setItem("insight.seen", "1");
+        } catch (_) {}
+      });
+      let modalOn = false;
+      function openDlg(d) {
+        d.showModal();
+        document.body.classList.add("modal");
+        modalOn = true;
+      }
+      ["settings", "how-dlg", "stats-dlg", "coins-dlg"].forEach((id) =>
+        $(id).addEventListener("close", () => {
+          document.body.classList.remove("modal");
+          modalOn = false;
+        }),
+      );
+      const clk = { id: "", total: 0, base: 0, left: 0, t0: 0, sec: 99 };
+      let tickT = null;
+      function paintClock() {
+        $("clock-bar").style.width = (clk.left / clk.total) * 100 + "%";
+        $("clock-num").textContent = Math.ceil(clk.left) + "s";
+        $("clock").classList.toggle("low", clk.left <= 3);
+      }
+      function clockSync() {
+        const st = cur();
+        const want =
+          cfg.timer !== "off" &&
+          !puz &&
+          !st.result &&
+          (cfg.mode === "two" || st.turn === "R");
+        $("clock").hidden = !want;
+        if (!want) {
+          clk.id = "";
+          clearInterval(tickT);
+          tickT = null;
+          return;
+        }
+        const id = gameNo + ":" + states.length;
+        if (clk.id !== id) {
+          clk.id = id;
+          clk.total = +cfg.timer;
+          clk.base = clk.total;
+          clk.left = clk.total;
+          clk.t0 = Date.now();
+          clk.sec = 99;
+          paintClock();
+        }
+        if (!tickT) tickT = setInterval(tick, 100);
+      }
+      function tick() {
+        if (!clk.id) return;
+        const now = Date.now();
+        if (modalOn) {
+          clk.t0 = now;
+          clk.base = clk.left;
+          return;
+        }
+        clk.left = Math.max(0, clk.base - (now - clk.t0) / 1000);
+        paintClock();
+        const s = Math.ceil(clk.left);
+        if (s <= 3 && s > 0 && s !== clk.sec) {
+          clk.sec = s;
+          tone(880, 0, 0.08, "square", 0.06);
+        }
+        if (clk.left <= 0) timeUp();
+      }
+      function timeUp() {
+        const st = cur();
+        if (st.result) return;
+        const lo = st.turn;
+        st.result = {
+          win: opp(lo),
+          why: isCpu() ? "you ran out of time" : NAMES[lo] + " ran out of time",
+        };
+        drag = null;
+        sel = null;
+        clk.id = "";
+        render();
+        announce(st.result);
+      }
+      function pickPuzzle() {
+        if (!SOL) solveAll();
+        const start = KEYS.map((k) =>
+          START.G.includes(k) ? "G" : START.R.includes(k) ? "R" : ".",
+        ).join("");
+        const vis = new Set([start + "R", start + "G"]),
+          q = [start + "R", start + "G"];
+        for (let i = 0; i < q.length; i++)
+          for (const m of SOL.mv[q[i]])
+            if (!m.win && !vis.has(m.key)) {
+              vis.add(m.key);
+              q.push(m.key);
+            }
+        const want = [5, 3, 3, 5, 5, 7, 7][new Date().getDay()];
+        const pool = q.filter(
+          (k) =>
+            k[9] === "R" &&
+            SOL.val[k] === "W" &&
+            SOL.dep[k] === want &&
+            SOL.mv[k].filter(
+              (m) => m.win || (SOL.val[m.key] === "L" && SOL.dep[m.key] < want),
+            ).length <= 2,
+        );
+        let h = 0;
+        for (const ch of today()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        return { key: pool[h % pool.length], dep: want };
+      }
+      function startPuzzle() {
+        const p = pickPuzzle();
+        puz = { key: p.key, P: p.dep, left: p.dep, tries: 0, msg: "" };
+        newGame();
+      }
+      function fillStats() {
+        const rows = LV.map((k) => {
+          const s = ST.lv[k];
+          return (
+            "<tr><td>" +
+            LVN[k] +
+            "</td><td>" +
+            (s.w + s.l + s.d) +
+            "</td><td>" +
+            s.w +
+            "</td><td>" +
+            s.l +
+            "</td><td>" +
+            s.d +
+            "</td></tr>"
+          );
+        }).join("");
+        const z = ST.pz,
+          live = z.last === today() || z.last === yesterday();
+        $("stats-body").innerHTML =
+          "<table><tr><th>Vs computer</th><th>Played</th><th>Won</th><th>Lost</th><th>Drawn</th></tr>" +
+          rows +
+          "</table>" +
+          '<div class="sl"><span>Win streak</span><b>' +
+          ST.streak +
+          " (best " +
+          ST.best +
+          ")</b></div>" +
+          '<div class="sl"><span>Daily puzzle streak</span><b>' +
+          (live ? z.streak : 0) +
+          " (best " +
+          z.best +
+          ")</b></div>" +
+          '<div class="sl"><span>Puzzles solved</span><b>' +
+          z.solved +
+          "</b></div>";
+        $("stats-reset").textContent = "Reset stats";
+      }
+      let armed = false;
+      $("stats").onclick = () => {
+        armed = false;
+        fillStats();
+        openDlg($("stats-dlg"));
+      };
+      $("stats-done").onclick = () => $("stats-dlg").close();
+      $("stats-reset").onclick = () => {
+        if (!armed) {
+          armed = true;
+          $("stats-reset").textContent = "Tap again to confirm";
+          return;
+        }
+        armed = false;
+        loadStats(null);
+        saveStats();
+        fillStats();
+        render();
+      };
+      $("daily").onclick = startPuzzle;
+      function fillCoins() {
+        coinDay();
+        $("coins-body").innerHTML =
+          '<div class="sl"><span>Your coins</span><b><i class="cn"></i>' +
+          CN.bal +
+          "</b></div>" +
+          '<div class="sl"><span>Earned from play today</span><b>' +
+          CN.today +
+          " / " +
+          COINS.dailyCap +
+          "</b></div>" +
+          '<p class="note">Win against the computer: Easy +' +
+          COINS.win.easy +
+          ", Medium +" +
+          COINS.win.med +
+          ", Hard +" +
+          COINS.win.hard +
+          ". A draw on Hard: +" +
+          COINS.drawHard +
+          ". Solve the daily puzzle: +" +
+          COINS.puzzle +
+          " (once a day, outside the daily limit).</p>" +
+          '<p class="note">Test mode: coins are saved on this device only and have no cash value. Invite rewards and Pro unlocks are coming soon.</p>';
+      }
+      $("coins").onclick = () => {
+        fillCoins();
+        $("coins-share").textContent = "Invite friends";
+        openDlg($("coins-dlg"));
+      };
+      $("coins-done").onclick = () => $("coins-dlg").close();
+      $("coins-share").onclick = async () => {
+        const d = {
+          title: "Insight Board",
+          text: "Try Insight Board, a quick two-player line game.",
+          url: location.href.split("#")[0],
+        };
+        try {
+          if (navigator.share) await navigator.share(d);
+          else {
+            await navigator.clipboard.writeText(d.url);
+            $("coins-share").textContent = "Link copied";
+          }
+        } catch (_) {}
+      };
+      $("px").onclick = () => {
+        puz = null;
+        newGame();
+      };
+      applySettings();
+      newGame();
+      let seen = true;
+      try {
+        seen = !!localStorage.getItem("insight.seen");
+      } catch (_) {}
+      if (!seen) openHow();
+    </script>
+  </body>
+</html>
