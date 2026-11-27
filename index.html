@@ -428,6 +428,46 @@
         font-weight: 650;
         white-space: nowrap;
       }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 44px;
+        margin: 6px 0;
+        padding: 0 12px;
+        font: inherit;
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--soft);
+        border-radius: 10px;
+      }
+      .wide,
+      #coins-acct {
+        width: 100%;
+        margin-top: 8px;
+      }
+      #auth-msg {
+        min-height: 1.2em;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 44px;
+        margin: 6px 0;
+        padding: 0 12px;
+        font: inherit;
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--soft);
+        border-radius: 10px;
+      }
+      .wide,
+      #coins-acct {
+        width: 100%;
+        margin-top: 8px;
+      }
+      #auth-msg {
+        min-height: 1.2em;
+      }
       .cn {
         display: inline-block;
         width: 14px;
@@ -567,9 +607,16 @@
         <button id="stats">Stats</button>
         <button id="how">How to play</button>
       </div>
+      <dialog id="auth-dlg" aria-labelledby="auth-title">
+        <h2 id="auth-title">Account</h2>
+        <div id="auth-body"></div>
+        <p id="auth-msg" class="note" role="status"></p>
+        <button id="auth-done" class="primary">Done</button>
+      </dialog>
       <dialog id="coins-dlg" aria-labelledby="coins-title">
         <h2 id="coins-title">Coins</h2>
         <div id="coins-body"></div>
+        <button id="coins-acct">Sign in to save coins</button>
         <button id="coins-share">Invite friends</button>
         <button id="coins-done" class="primary">Done</button>
       </dialog>
@@ -685,6 +732,7 @@
         </ul>
       </details>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const DEF = {
@@ -786,8 +834,10 @@
           localStorage.setItem("insight.coins", JSON.stringify(CN));
         } catch (_) {}
       }
+      const acct = { user: null, coins: 0 };
       function paintCoins() {
-        $("coins").innerHTML = '<i class="cn"></i>' + CN.bal;
+        $("coins").innerHTML =
+          '<i class="cn"></i>' + (acct.user ? acct.coins : CN.bal);
       }
       function coinDay() {
         if (CN.day !== today()) {
@@ -795,7 +845,11 @@
           CN.today = 0;
         }
       }
-      function earn(n, capped) {
+      function earn(n, capped, reason) {
+        if (acct.user) {
+          cloudAward(reason);
+          return 0;
+        } // the server decides the amount
         coinDay();
         if (capped) n = Math.min(n, COINS.dailyCap - CN.today);
         if (n <= 0) return 0;
@@ -815,7 +869,7 @@
             z.solved++;
             z.last = today();
             saveStats();
-            lastEarn = earn(COINS.puzzle, false);
+            lastEarn = earn(COINS.puzzle, false, "daily_puzzle");
           }
           return;
         }
@@ -831,9 +885,10 @@
           ST.streak = 0;
         }
         saveStats();
-        if (r.win === "R") lastEarn = earn(COINS.win[cfg.level], true);
+        if (r.win === "R")
+          lastEarn = earn(COINS.win[cfg.level], true, "win_" + cfg.level);
         else if (r.draw && cfg.level === "hard")
-          lastEarn = earn(COINS.drawHard, true);
+          lastEarn = earn(COINS.drawHard, true, "draw_hard");
       }
       const POS = {
         TL: [70, 70],
@@ -1633,11 +1688,14 @@
         document.body.classList.add("modal");
         modalOn = true;
       }
-      ["settings", "how-dlg", "stats-dlg", "coins-dlg"].forEach((id) =>
-        $(id).addEventListener("close", () => {
-          document.body.classList.remove("modal");
-          modalOn = false;
-        }),
+      ["settings", "how-dlg", "stats-dlg", "coins-dlg", "auth-dlg"].forEach(
+        (id) =>
+          $(id).addEventListener("close", () => {
+            if (!document.querySelector("dialog[open]")) {
+              document.body.classList.remove("modal");
+              modalOn = false;
+            }
+          }),
       );
       const clk = { id: "", total: 0, base: 0, left: 0, t0: 0, sec: 99 };
       let tickT = null;
@@ -1797,13 +1855,17 @@
         coinDay();
         $("coins-body").innerHTML =
           '<div class="sl"><span>Your coins</span><b><i class="cn"></i>' +
-          CN.bal +
+          (acct.user ? acct.coins : CN.bal) +
           "</b></div>" +
-          '<div class="sl"><span>Earned from play today</span><b>' +
-          CN.today +
-          " / " +
-          COINS.dailyCap +
-          "</b></div>" +
+          (acct.user
+            ? '<div class="sl"><span>Saved to</span><b>' +
+              esc(acct.user.email) +
+              "</b></div>"
+            : '<div class="sl"><span>Earned from play today</span><b>' +
+              CN.today +
+              " / " +
+              COINS.dailyCap +
+              "</b></div>") +
           '<p class="note">Win against the computer: Easy +' +
           COINS.win.easy +
           ", Medium +" +
@@ -1841,6 +1903,136 @@
         puz = null;
         newGame();
       };
+      /* ---------- Account (Supabase) ---------- */
+      const SUPABASE_URL = "https://reapkuyygpjryqjwlskj.supabase.co"; // Project Settings > API > Project URL
+      const SUPABASE_ANON_KEY =
+        "sb_publishable_vwiwlgK3mWdTUJTwnz8m8w_kLOmrpzA"; // the anon/public key only, never the service_role key
+      const sb =
+        window.supabase && !SUPABASE_URL.includes("YOUR-PROJECT")
+          ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          : null;
+      let authMsg = "";
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      function say(m) {
+        authMsg = m;
+        $("auth-msg").textContent = m;
+      }
+
+      async function refreshAcct() {
+        if (!sb) {
+          fillAuth();
+          return;
+        }
+        const { data } = await sb.auth.getSession();
+        acct.user = data.session ? data.session.user : null;
+        acct.coins = 0;
+        if (acct.user) {
+          const r = await sb
+            .from("profiles")
+            .select("coins")
+            .eq("id", acct.user.id)
+            .maybeSingle();
+          acct.coins = r.data ? r.data.coins : 0;
+        }
+        paintCoins();
+        fillAuth();
+        if ($("coins-dlg").open) fillCoins();
+      }
+
+      async function cloudAward(reason) {
+        if (!sb || !acct.user || !reason) return;
+        const { data, error } = await sb.rpc("award_coins", {
+          p_reason: reason,
+        });
+        if (error) {
+          console.warn(error.message);
+          return;
+        }
+        await refreshAcct();
+        const t = $("toast"),
+          s = t.querySelector("span");
+        if (data > 0 && s && t.className.includes("show"))
+          s.textContent += " +" + data + " coin" + (data > 1 ? "s" : "") + ".";
+      }
+
+      function fillAuth() {
+        const b = $("auth-body");
+        $("coins-acct").textContent = acct.user
+          ? "Account"
+          : "Sign in to save coins";
+        if (!sb) {
+          b.innerHTML =
+            '<p class="note">Accounts are not set up yet. Add your Supabase URL and key.</p>';
+          return;
+        }
+        if (acct.user) {
+          b.innerHTML =
+            '<div class="sl"><span>Signed in as</span><b>' +
+            esc(acct.user.email) +
+            "</b></div>" +
+            '<div class="sl"><span>Saved coins</span><b><i class="cn"></i>' +
+            acct.coins +
+            "</b></div>" +
+            '<button data-act="out" class="wide">Sign out</button>';
+        } else {
+          b.innerHTML =
+            '<p class="note">Sign in so your coins are saved to you and not only to this phone.</p>' +
+            '<input id="au-email" type="email" placeholder="Email" autocomplete="email" inputmode="email">' +
+            '<input id="au-pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">' +
+            '<div class="row"><button data-act="in">Sign in</button><button data-act="up">Create account</button></div>';
+        }
+        $("auth-msg").textContent = authMsg;
+      }
+
+      $("auth-body").addEventListener("click", async (e) => {
+        const act = e.target.dataset && e.target.dataset.act;
+        if (!act || !sb) return;
+        if (act === "out") {
+          authMsg = "Signed out.";
+          await sb.auth.signOut();
+          return;
+        }
+        const email = $("au-email").value.trim(),
+          password = $("au-pass").value;
+        if (!email || password.length < 6) {
+          say("Enter your email and a password of at least 6 characters.");
+          return;
+        }
+        say("Working...");
+        const r =
+          act === "up"
+            ? await sb.auth.signUp({ email, password })
+            : await sb.auth.signInWithPassword({ email, password });
+        if (r.error) {
+          say(r.error.message);
+          return;
+        }
+        if (act === "up" && !r.data.session) {
+          say("Account created. Check your email to confirm it, then sign in.");
+          return;
+        }
+        say("");
+      });
+
+      $("coins-acct").onclick = () => {
+        fillAuth();
+        openDlg($("auth-dlg"));
+      };
+      $("auth-done").onclick = () => $("auth-dlg").close();
+      if (sb) sb.auth.onAuthStateChange(() => setTimeout(refreshAcct, 0)); // do not await other Supabase calls inside this callback
+      refreshAcct();
+
       applySettings();
       newGame();
       let seen = true;
